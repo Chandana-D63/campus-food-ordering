@@ -1,11 +1,12 @@
 import os
 import mysql.connector
 from dotenv import load_dotenv
-from flask import Flask, render_template, request
-from werkzeug.security import generate_password_hash
+from flask import Flask, render_template, request,session,redirect
+from werkzeug.security import generate_password_hash,check_password_hash
 
 load_dotenv()
 app=Flask(__name__)
+app.secret_key = os.getenv("SECRET_KEY")
 
 def get_db():
     return mysql.connector.connect(
@@ -44,5 +45,26 @@ def signup():
         finally:
             db.close()
     return render_template("signup.html", error=error)
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = ""
+    if request.method == "POST":
+        db = get_db()
+        cur = db.cursor(dictionary=True)
+        cur.execute("SELECT * FROM users WHERE email = %s", (request.form["email"],))
+        user = cur.fetchone()
+        db.close()
+        if user and check_password_hash(user["password_hash"], request.form["password"]):
+            session["user_id"] = user["id"]
+            session["name"] = user["name"]
+            return redirect("/")
+        error = "Wrong email or password."
+    return render_template("login.html", error=error)
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/")
+
 if __name__=="__main__":
     app.run(debug=True)
