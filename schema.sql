@@ -36,3 +36,4 @@ CREATE TABLE order_items(
     FOREIGN KEy (item_id) REFERENCES menu_items(id)
 
 );
+
