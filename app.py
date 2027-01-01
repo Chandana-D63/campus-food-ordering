@@ -20,7 +20,7 @@ def get_db():
 def home():
     db=get_db()
     cur=db.cursor(dictionary=True)
-    cur.execute("SELECT name,price FROM menu_items WHERE is_available=TRUE")
+    cur.execute("SELECT id,name,price FROM menu_items WHERE is_available=TRUE")
     items=cur.fetchall()
     
     db.close()
@@ -66,5 +66,31 @@ def logout():
     session.clear()
     return redirect("/")
 
+@app.route("/add/<int:item_id>", methods=["POST"])
+def add_to_cart(item_id):
+    if "user_id" not in session:
+        return redirect("/login")
+    cart = session.get("cart", {})
+    key = str(item_id)
+    cart[key] = cart.get(key, 0) + 1
+    session["cart"] = cart
+    return redirect("/")
+
+@app.route("/cart")
+def view_cart():
+    if "user_id" not in session:
+        return redirect("/login")
+    db = get_db()
+    cur = db.cursor(dictionary=True)
+    items, total = [], 0
+    for item_id, qty in session.get("cart", {}).items():
+        cur.execute("SELECT name, price FROM menu_items WHERE id = %s", (item_id,))
+        item = cur.fetchone()
+        if item:
+            item["qty"] = qty
+            total += item["price"] * qty
+            items.append(item)
+    db.close()
+    return render_template("cart.html", items=items, total=total)
 if __name__=="__main__":
     app.run(debug=True)
